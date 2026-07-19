@@ -1,0 +1,59 @@
+:root {
+  /* Color: deep charcoal-navy ledger, not the default cream/serif AI look */
+  --bg: #0B0F14;
+  --surface: #121820;
+  --surface-alt: #171F29;
+  --border: #232E3A;
+  --text: #E7ECF1;
+  --text-muted: #8592A3;
+  --text-faint: #56626F;
+
+  --money-positive: #2FD9A0;   /* credits / approved */
+  --money-negative: #E2574C;   /* debits / rejected  */
+  --money-pending: #E8A33D;    /* pending / advance  */
+  --accent-line: #3E7BFA;      /* focus / links       */
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--money-positive);
+  color: #0B0F14;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

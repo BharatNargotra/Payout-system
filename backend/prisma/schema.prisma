@@ -1,0 +1,120 @@
+// Prisma schema for the User Payout Management System
+//
+// Default datasource: SQLite (zero-config, file-based) so the project runs
+// immediately with `npm install && npx prisma migrate dev`.
+// The schema uses only relational features supported by SQLite AND Postgres,
+// so switching to Postgres in production is a one-line change to `provider`
+// and `DATABASE_URL` in .env — see docs/backend-guide.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // change to "postgresql" for production, see .env.example
+  url      = env("DATABASE_URL")
+}
+
+enum SaleStatus {
+  pending
+  approved
+  rejected
+}
+
+enum TransactionType {
+  ADVANCE_CREDIT
+  FINAL_CREDIT
+  REJECTION_DEBIT
+  WITHDRAWAL_HOLD
+  WITHDRAWAL_RELEASE // failed/cancelled/rejected withdrawal -> credited back
+  WITHDRAWAL_SETTLED // successful withdrawal, permanent debit
+}
+
+enum WithdrawalStatus {
+  pending
+  processing
+  success
+  failed
+  cancelled
+  rejected
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  // Cached, always-derived-from-ledger balance for fast reads.
+  // Source of truth is the Transaction ledger; this is a materialized view of it.
+  balance   Float    @default(0)
+  createdAt DateTime @default(now())
+
+  sales        Sale[]
+  transactions Transaction[]
+  withdrawals  Withdrawal[]
+
+  @@index([email])
+}
+
+model Sale {
+  id        String     @id @default(uuid())
+  userId    String
+  brand     String
+  earning   Float
+  status    SaleStatus @default(pending)
+  createdAt DateTime   @default(now())
+  reconciledAt DateTime?
+
+  user   User @relation(fields: [userId], references: [id])
+
+  // One-to-one: a sale can have at most one advance payout ever (enforced by
+  // both the unique constraint below AND an application-level transaction).
+  advancePayout AdvancePayout?
+
+  @@index([userId, status])
+}
+
+model AdvancePayout {
+  id        String   @id @default(uuid())
+  saleId    String   @unique // DB-level guarantee: a sale can never get 2 advances
+  userId    String
+  amount    Float
+  createdAt DateTime @default(now())
+
+  sale Sale @relation(fields: [saleId], references: [id])
+
+  @@index([userId])
+}
+
+// Append-only ledger. Every balance-affecting event is recorded here.
+// User.balance is a cache that must always equal the sum of a user's
+// Transaction.amount entries — this table is the audit trail / source of truth.
+model Transaction {
+  id        String          @id @default(uuid())
+  userId    String
+  type      TransactionType
+  amount    Float // positive = credit, negative = debit
+  referenceType String // "Sale" | "Withdrawal"
+  referenceId   String
+  note      String?
+  createdAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model Withdrawal {
+  id          String           @id @default(uuid())
+  userId      String
+  amount      Float
+  status      WithdrawalStatus @default(pending)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  // Only successful withdrawals count towards the 24h rate limit.
+  settledAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
